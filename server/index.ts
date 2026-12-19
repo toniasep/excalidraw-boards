@@ -1,3 +1,4 @@
+import { access } from "./access.ts";
 // HTTP server: the built web app, the board API, live updates (SSE) and the MCP endpoint.
 import fs from "node:fs";
 import path from "node:path";
@@ -15,7 +16,7 @@ const PORT = Number(process.env.PORT ?? 3779);
 const DATA_DIR = path.resolve(process.env.DATA_DIR ?? "data");
 const PUBLIC_URL = (process.env.PUBLIC_URL ?? `http://localhost:${PORT}`).replace(/\/+$/, "");
 const CLIENT_DIR = path.join(import.meta.dirname, "..", "client");
-// Host names this server answers to. With no login, this is what stops DNS
+// Host names this server answers to. This helps prevent DNS
 // rebinding: a page on another site pointing its domain at this machine.
 const ALLOWED_HOSTS = new Set(
   ["localhost", "127.0.0.1", "[::1]", new URL(PUBLIC_URL).hostname, ...(process.env.ALLOWED_HOSTS ?? "").split(",")]
@@ -35,6 +36,7 @@ app.use((req, res, next) => {
   if (ALLOWED_HOSTS.has("*") || ALLOWED_HOSTS.has(host)) return next();
   res.status(403).type("text").send(`Host "${host}" is not allowed. Set PUBLIC_URL or ALLOWED_HOSTS (see docs/self-hosting.md).\n`);
 });
+app.use(access(PUBLIC_URL));
 // Compress everything except the event stream, which must reach the browser unbuffered.
 app.use(compression({ filter: (req, res) => req.path !== "/api/events" && compression.filter(req, res) }));
 
@@ -130,9 +132,11 @@ api.get("/events", (req, res) => {
   res.write("retry: 3000\n\n");
   const send = (event: StoreEvent) => res.write(`data: ${JSON.stringify(event)}\n\n`);
   store.events.on("event", send);
+  const expiryTimer = setTimeout(() => res.end(), res.locals.sessionExpiry - Date.now());
   const ping = setInterval(() => res.write(": ping\n\n"), 25_000);
   req.on("close", () => {
     clearInterval(ping);
+    clearTimeout(expiryTimer);
     store.events.off("event", send);
   });
 });
@@ -159,7 +163,6 @@ app.all("/mcp", (_req, res) => {
   res.status(405).set("Allow", "POST").json({ jsonrpc: "2.0", error: { code: -32000, message: "Method not allowed" }, id: null });
 });
 
-app.get("/healthz", (_req, res) => res.send("ok"));
 
 // The web app. Hashed assets and fonts never change; index.html must always be fresh.
 if (fs.existsSync(CLIENT_DIR)) {

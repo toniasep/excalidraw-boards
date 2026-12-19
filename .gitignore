@@ -8,3 +8,6 @@ data/
 local.mk
 
 .DS_Store
+
+.env
+.env.*

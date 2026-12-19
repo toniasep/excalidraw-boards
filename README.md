@@ -21,13 +21,15 @@ The [Excalidraw](https://excalidraw.com) editor you know, plus the two things it
 ```sh
 git clone https://github.com/yashagw/excalidraw-boards.git
 cd excalidraw-boards
+export BOARD_PASSWORD="$(openssl rand -base64 32)"
+# Save the password in a password manager before starting.
 docker compose up -d
 ```
 
 The first start builds the image, which takes a minute or two. Then open **http://localhost:3779** and start drawing. Boards are saved in `./data/boards`.
 
 > [!WARNING]
-> There is no login. Anyone who can reach the port can read and edit every board. Keep it on your machine or a private network (Tailscale, WireGuard, a VPN). See [self-hosting](docs/self-hosting.md).
+> This fork requires BOARD_PASSWORD at runtime. See [access settings](docs/self-hosting.md#security) before deployment.
 
 <details>
 <summary>Without Docker</summary>
@@ -59,7 +61,7 @@ More in [docs/boards.md](docs/boards.md).
 Add the MCP server to your client. For Claude Code:
 
 ```sh
-claude mcp add --transport http excalidraw http://localhost:3779/mcp
+claude mcp add --transport http excalidraw http://localhost:3779/mcp --header "Authorization: Bearer ${MCP_TOKEN}"
 ```
 
 For Cursor, VS Code and others, see [docs/mcp.md](docs/mcp.md#connect-a-client). Then ask:

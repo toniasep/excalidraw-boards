@@ -27,22 +27,18 @@ user owns the data directory.
 
 ## Security
 
-**There is no authentication.** Whoever reaches the port can read, change and
-delete every board, and so can any MCP client pointed at it. That is fine on
-`localhost` or a private network, and only there. Do one of these:
+Set these runtime variables in Coolify. Never commit passwords or pass them as build arguments.
 
-- Keep it on localhost. The Compose file publishes the port on `127.0.0.1` only;
-  change it to `"3779:3779"` only on a network you trust.
-- Put it on a private network such as [Tailscale](https://tailscale.com) or
-  WireGuard, and do not expose it to the internet.
-- If it must be public, put it behind a proxy that authenticates (for example
-  oauth2-proxy, Authelia, Cloudflare Access) and note that MCP clients then need
-  to pass that authentication too.
+- `PUBLIC_URL` must match the browser origin exactly, including HTTPS and any nonstandard port. Keep port 3779 internal and use the HTTPS proxy.
+- `BOARD_PASSWORD` is required. Use a unique random password from your password manager. Without it, only the health check works.
+- `MCP_TOKEN` is optional. Generate a separate random token. Agents must send `Authorization: Bearer <token>` to `/mcp`. An empty token or one identical to the password disables MCP. Both credentials grant full board access.
+
+Mount a persistent volume at `/data`. Use one replica. Browser sessions expire after 12 hours or on restart. To rotate secrets, change them and redeploy. The login limit is 10 failures per minute across the instance. Keep the proxy from caching protected responses. Use `/healthz` for liveness only.
 
 The server only answers requests addressed to `localhost`, the host of
 `PUBLIC_URL`, or a name in `ALLOWED_HOSTS`, and refuses others with 403. That
 stops DNS rebinding, where a web page points its own domain at your machine to
-reach a server that has no login. If you open the app by another name or IP (a LAN
+reach a local service. If you open the app by another name or IP (a LAN
 address, a second domain), set `PUBLIC_URL` or add it to `ALLOWED_HOSTS`.
 
 ## Behind a reverse proxy

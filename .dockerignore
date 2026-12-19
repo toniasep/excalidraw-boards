@@ -9,3 +9,6 @@ Makefile
 docs
 local.mk
 *.md
+
+.env
+.env.*
